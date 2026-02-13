@@ -7,10 +7,18 @@ class Vitte < Formula
   license "GPL-3.0-or-later"
 
   def install
-    bin.install "bin/vitte"
+    src = if (buildpath/"bin/vitte").exist?
+      "bin/vitte"
+    elsif (buildpath/"vitte").exist?
+      "vitte"
+    else
+      odie "Unable to find vitte binary in extracted archive"
+    end
+
+    bin.install src
   end
 
   test do
-    assert_match "vitte", shell_output("#{bin}/vitte --help", 1)
+    assert_match "vitte", shell_output("#{bin}/vitte --version")
   end
 end
