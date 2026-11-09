@@ -4,14 +4,45 @@ class Vitte < Formula
   url "https://github.com/vitte-lang/vitte/archive/refs/tags/v0.1.1.tar.gz"
   sha256 "987bf28a16b33b2572134ef3bd2507d6b6e5a50a6ebdc8af905f096235e7b8b6"
   license :cannot_represent # VitteFoundation Public License 1.0
-  revision 1
+  revision 2
   # Upstream restarted version numbering after the former 2.0.0 package.
   version_scheme 1
 
   depends_on "python@3.14" => :build
 
+  on_macos do
+    on_arm do
+      resource "native-compiler" do
+        url "https://github.com/vitte-lang/vitte/releases/download/v0.1.1/vitte-0.1.1-macos-arm64.pkg"
+        sha256 "de990088d2f4a4b0953e4b12b9dee7d55254eb6de13e6fa20c854e6f55c2ccfe"
+      end
+    end
+  end
+
+  on_linux do
+    on_intel do
+      resource "native-compiler" do
+        url "https://github.com/vitte-lang/vitte/releases/download/v0.1.1/vitte-0.1.1-portable-linux-amd64.tar.gz"
+        sha256 "1926958317b20368f491508337b49b4d8896cf9eac1453bed397c06947349375"
+      end
+    end
+  end
+
   def install
-    system "make", "MODE=release", "CC=#{ENV.cc}", "all"
+    if (OS.mac? && Hardware::CPU.arm?) || (OS.linux? && Hardware::CPU.intel?)
+      resource("native-compiler").stage do
+        if OS.mac?
+          # Expand the upstream payload without running package scripts.
+          system "/usr/sbin/pkgutil", "--expand-full", "vitte-#{version}-macos-arm64.pkg", "expanded"
+          native_binary = "expanded/vitte-component.pkg/Payload/usr/local/libexec/vitte/vitte"
+        else
+          native_binary = "libexec/vitte/vitte"
+        end
+        (buildpath/"build/bin").install native_binary => "vitte"
+      end
+    else
+      system "make", "MODE=release", "CC=#{ENV.cc}", "all"
+    end
 
     platform = OS.mac? ? "macos" : "linux"
     arch = Hardware::CPU.arm? ? "arm64" : "amd64"

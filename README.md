@@ -48,9 +48,11 @@ vitte-installer-doctor
 ## Notes
 
 - Current release: [Vitte 0.1.1](https://github.com/vitte-lang/vitte/releases/tag/v0.1.1).
-- The formula builds the native compiler from the tagged source archive and
-  verifies its SHA-256 checksum. Building requires a C compiler and Python 3
-  (the Python build dependency is installed by Homebrew).
+- The formula uses the official release compiler on macOS ARM64 and Linux
+  x86-64, with SHA-256 verification, and stages resources from the matching
+  tagged source archive. Other architectures build the compiler from source.
+  Python 3 is installed by Homebrew for staging; source builds and compiling
+  Vitte programs require a C compiler.
 - The upstream installer staging script supplies `vitte`, `vittec`, the
   installation doctor, runtime, modules, headers, documentation, examples,
   and editor resources. Shell completions are installed for Bash, Zsh, and Fish.
