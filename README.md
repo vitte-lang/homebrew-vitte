@@ -54,6 +54,9 @@ vitte-installer-doctor
 - The upstream installer staging script supplies `vitte`, `vittec`, the
   installation doctor, runtime, modules, headers, documentation, examples,
   and editor resources. Shell completions are installed for Bash, Zsh, and Fish.
+- The formula also installs Vim, Emacs, Nano and Geany integrations into
+  Homebrew's shared directories; `brew info vitte-lang/vitte/vitte` shows
+  Nano activation and Geany snippet instructions.
 - Upstream restarted version numbering from the former `2.0.0` package to
   `0.1.1`; the formula's version scheme allows `brew upgrade` to migrate it.
 - Upstream now uses the VitteFoundation Public License 1.0; see the release's
