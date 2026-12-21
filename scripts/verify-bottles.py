@@ -196,8 +196,12 @@ def main() -> int:
         for item in bottles:
             if item["root_url"].rstrip("/") != release_url:
                 raise ValueError(f"{item['json']}: root URL does not match the versioned Homebrew release")
-            if item["cellar"] != "any_skip_relocation":
-                raise ValueError(f"{item['json']}: bottle is not recorded as Homebrew-relocatable")
+            cellar = item["cellar"]
+            if not isinstance(cellar, str) or cellar not in {"any", "any_skip_relocation"}:
+                raise ValueError(
+                    f"{item['json']}: bottle cellar must be 'any' or 'any_skip_relocation', "
+                    f"got {cellar!r}"
+                )
 
         lines = [
             "Vitte Homebrew Bottle Manifest",

@@ -50,6 +50,6 @@ brew test vitte-lang/vitte/vitte
 brew bottle --json --root-url "$RELEASE_ASSET_ROOT" vitte-lang/vitte/vitte
 ```
 
-`brew bottle` performs Homebrew's relocatability checks and emits a tar archive plus JSON metadata. Homebrew gives the local archive a double-hyphen filename and records a single-hyphen HTTP filename in the JSON; the release workflow renames the archive to that recorded remote filename. It compares each archive's actual SHA-256 with the JSON before making any asset public. Cross-compiled archives and manually labelled tarballs are not treated as Homebrew bottles.
+`brew bottle` performs Homebrew's relocatability checks and emits a tar archive plus JSON metadata. The validator accepts Homebrew's `any` and `any_skip_relocation` cellar values; both record a bottle that Homebrew can safely install into any Cellar. Homebrew gives the local archive a double-hyphen filename and records a single-hyphen HTTP filename in the JSON; the release workflow renames the archive to that recorded remote filename. It compares each archive's actual SHA-256 with the JSON before making any asset public. Cross-compiled archives and manually labelled tarballs are not treated as Homebrew bottles.
 
 Each matrix job also merges a temporary copy of its bottle metadata with a local file URL, installs the resulting archive using `brew install --force-bottle`, runs the formula test and registry smoke test again, checks the executable architecture, and uninstalls it. The uploaded JSON retains the official GitHub Release URL.
