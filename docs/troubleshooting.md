@@ -41,7 +41,7 @@ Homebrew can build from the pinned source when no matching bottle is published:
 
 ```sh
 brew tap vitte-lang/vitte
-brew trust --formula vitte-lang/vitte/vitte
+brew trust vitte-lang/vitte
 brew install --build-from-source vitte
 ```
 
@@ -49,11 +49,11 @@ Do not force a bottle tagged for another platform. Check `brew info vitte` and t
 
 ## Formula is from an untrusted tap
 
-Homebrew requires explicit trust before it evaluates a formula from a non-official tap. Trust only the Vitte formula, then install it by its short name:
+Homebrew requires explicit trust before it evaluates a formula from a non-official tap. Trust the Vitte tap, then install the formula by its short name:
 
 ```sh
-brew trust --formula vitte-lang/vitte/vitte
+brew trust vitte-lang/vitte
 brew install vitte
 ```
 
-Trusting `vitte-lang/vitte` instead grants trust to every current and future formula, cask, and external command in the tap. Formula-specific trust is the narrower choice.
+Tap trust authorizes Homebrew to load every current and future formula, cask, and external command in `vitte-lang/vitte`. Formula-specific trust is narrower but requires the canonical formula name: `brew trust --formula vitte-lang/vitte/vitte`.
