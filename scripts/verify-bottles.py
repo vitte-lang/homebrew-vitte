@@ -104,12 +104,15 @@ def read_bottle(json_path: pathlib.Path, formula_version: str, formula_revision:
         raise ValueError(f"{json_path}: bottle was not generated from the official tap identity ({full_name})")
     formula = entry.get("formula", {})
     bottle_version = formula.get("pkg_version")
-    accepted_versions = {formula_version}
-    if formula_revision:
-        accepted_versions.add(f"{formula_version}_{formula_revision}")
     bottle_revision = formula.get("revision")
-    if (formula.get("name") != "vitte" or bottle_version not in accepted_versions
-            or (bottle_revision is not None and bottle_revision != formula_revision)):
+    if formula_revision:
+        if bottle_revision is not None:
+            revision_matches = bottle_revision == formula_revision and bottle_version == formula_version
+        else:
+            revision_matches = bottle_version == f"{formula_version}_{formula_revision}"
+    else:
+        revision_matches = bottle_revision in (None, 0) and bottle_version == formula_version
+    if formula.get("name") != "vitte" or not revision_matches:
         raise ValueError(f"{json_path}: bottle formula/version does not match vitte {formula_version}")
 
     bottle_meta = entry.get("bottle", {})
