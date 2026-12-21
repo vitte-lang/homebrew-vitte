@@ -53,7 +53,7 @@ The completion files live under `$(brew --prefix vitte)/share/vitte/completions/
 
 ## Compiler semantic snapshots
 
-`vittec --editor-json SOURCE...` performs the compiler's ordinary parse and semantic check, then writes a versioned JSON snapshot of resolved scopes and symbols to standard output. The schema includes types, function signatures, aggregate members, visibility, source locations, and known target-specific layout data. It is a whole-input batch interface: invalid or incomplete input fails, and it does not provide cursor-position queries, reference edges, or incremental updates. See the [editor API reference](https://vitte-lang.org/tools/compiler-editor-api/) for the schema and limitations.
+`vittec --editor-json SOURCE...` performs the compiler's ordinary parse and semantic check, then writes a versioned JSON snapshot of resolved scopes and symbols to standard output. The schema includes types, function signatures, aggregate members, visibility, source locations, and known target-specific layout data. The upcoming `1.0_12.2026_2` source also includes bounded nested shapes for aliases, pointer referents, and array or slice elements. This remains a whole-input batch interface: invalid or incomplete input fails, and it does not provide cursor-position queries, reference edges, or incremental updates. See the [editor API reference](https://vitte-lang.org/tools/compiler-editor-api/) for the schema and limitations.
 
 ## Build and validate the formula locally
 

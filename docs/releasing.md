@@ -3,23 +3,22 @@
 ## Preconditions
 
 1. Update `Formula/vitte.rb` to a source snapshot that exists in `vitte-lang/vitte` and verify the source archive SHA-256 independently.
-2. Set `version` to the version reported by that compiler snapshot.
-   If the upstream version is unchanged and the formula source or packaging changes, increment Homebrew's `revision` instead of reusing an existing release tag. The current release workflow accepts tags named `v<version>` only, so it cannot publish bottles for a same-version revision; source installation remains available after the formula change merges. Do not claim revision-specific bottle coverage until the release workflow and tag policy support a distinct revision tag.
+2. Set `version` and `revision` to the Homebrew representation of the compiler release. For compiler version `1.0_12.2026_2`, Homebrew uses `version "1.0_12.2026"` and `revision 2`; the built compiler and driver still report the full compiler version from the source `VERSION` file. A formula revision is included in the release tag as `v<version>_<revision>`.
 3. Keep the lean payload: compiler, driver, package manager, runtime essentials, documentation, generated man pages, and generated completions. Do not copy optional packages or editor integrations into the formula.
 4. Run formula style, strict audit, source build, compiler tests, and package-manager smoke checks before tagging.
 
 ## Create the release tag
 
-Create a tag matching the formula version, prefixed with `v`, after the formula change has reached `main`:
+Create a tag matching the formula version and revision, prefixed with `v`, after the formula change has reached `main`:
 
 ```sh
 git checkout main
 git pull --ff-only origin main
-git tag -a v1.0_12.2026 -m "Vitte Homebrew 1.0_12.2026"
-git push origin v1.0_12.2026
+git tag -a v1.0_12.2026_2 -m "Vitte Homebrew 1.0_12.2026_2"
+git push origin v1.0_12.2026_2
 ```
 
-The tag starts `.github/workflows/release.yml`. Each runner first verifies that the tag commit is an ancestor of current `main`, that its release workflow matches the workflow on `main`, and that its formula version, source URL, and SHA-256 match the current formula. It then builds one bottle on each native runner. The workflow fails before publishing if a target build, test, platform check, JSON parse, or archive digest check fails.
+The tag starts `.github/workflows/release.yml`. Each runner first verifies that the tag commit is an ancestor of current `main`, that its release workflow matches the workflow on `main`, and that its formula version/revision, source URL, and SHA-256 match the current formula. It then builds one bottle on each native runner. The workflow fails before publishing if a target build, test, platform check, JSON parse, or archive digest check fails.
 
 ## Publication
 

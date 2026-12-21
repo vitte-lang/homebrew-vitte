@@ -13,13 +13,14 @@ import tarfile
 from datetime import datetime, timezone
 
 
-def formula_metadata(formula_path: pathlib.Path) -> tuple[str, str]:
+def formula_metadata(formula_path: pathlib.Path) -> tuple[str, str, int]:
     content = formula_path.read_text(encoding="utf-8")
     version = re.search(r'^\s*version\s+["\']([^"\']+)["\']\s*$', content, re.MULTILINE)
+    revision = re.search(r'^\s*revision\s+(\d+)\s*$', content, re.MULTILINE)
     source = re.search(r'^\s*url\s+["\'][^"\']*/archive/([0-9a-f]{40})\.tar\.gz["\']\s*$', content, re.MULTILINE)
     if not version or not source:
         raise ValueError("formula needs a literal version and a commit-pinned GitHub source archive")
-    return version.group(1), source.group(1)
+    return version.group(1), source.group(1), int(revision.group(1)) if revision else 0
 
 
 def target_for(tag: str, bottle: dict) -> tuple[str, str]:
@@ -94,7 +95,7 @@ def verify_payload(archive_path: pathlib.Path) -> None:
         raise ValueError(f"{archive_path}: optional package/editor payload is present: {', '.join(found)}")
 
 
-def read_bottle(json_path: pathlib.Path, formula_version: str, *, normalize_filename: bool = False) -> dict:
+def read_bottle(json_path: pathlib.Path, formula_version: str, formula_revision: int = 0, *, normalize_filename: bool = False) -> dict:
     data = json.loads(json_path.read_text(encoding="utf-8"))
     if len(data) != 1:
         raise ValueError(f"{json_path}: expected exactly one formula entry")
@@ -102,7 +103,13 @@ def read_bottle(json_path: pathlib.Path, formula_version: str, *, normalize_file
     if full_name != "vitte-lang/vitte/vitte":
         raise ValueError(f"{json_path}: bottle was not generated from the official tap identity ({full_name})")
     formula = entry.get("formula", {})
-    if formula.get("name") != "vitte" or formula.get("pkg_version") != formula_version:
+    bottle_version = formula.get("pkg_version")
+    accepted_versions = {formula_version}
+    if formula_revision:
+        accepted_versions.add(f"{formula_version}_{formula_revision}")
+    bottle_revision = formula.get("revision")
+    if (formula.get("name") != "vitte" or bottle_version not in accepted_versions
+            or (bottle_revision is not None and bottle_revision != formula_revision)):
         raise ValueError(f"{json_path}: bottle formula/version does not match vitte {formula_version}")
 
     bottle_meta = entry.get("bottle", {})
@@ -171,9 +178,9 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        version, source_commit = formula_metadata(pathlib.Path(args.formula))
+        version, source_commit, revision = formula_metadata(pathlib.Path(args.formula))
         bottles = [
-            read_bottle(path, version, normalize_filename=args.normalize_filenames)
+            read_bottle(path, version, revision, normalize_filename=args.normalize_filenames)
             for path in sorted(pathlib.Path.cwd().glob("vitte--*.bottle.json"))
         ]
         if args.all:
@@ -192,7 +199,8 @@ def main() -> int:
                 if item["arch"] != expected_arch:
                     raise ValueError(f"runner produced {item['arch']} bottle, expected {expected_arch}")
 
-        release_url = f"https://github.com/vitte-lang/homebrew-vitte/releases/download/v{version}"
+        release_version = f"{version}_{revision}" if revision else version
+        release_url = f"https://github.com/vitte-lang/homebrew-vitte/releases/download/v{release_version}"
         for item in bottles:
             if item["root_url"].rstrip("/") != release_url:
                 raise ValueError(f"{item['json']}: root URL does not match the versioned Homebrew release")
@@ -206,6 +214,7 @@ def main() -> int:
         lines = [
             "Vitte Homebrew Bottle Manifest",
             f"Formula version: {version}",
+            f"Formula revision: {revision}",
             f"Source commit: {source_commit}",
             f"Generated (UTC): {datetime.now(timezone.utc).isoformat(timespec='seconds')}",
         ]
