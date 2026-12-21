@@ -6,7 +6,7 @@ This tap installs the current Vitte compiler and command line package manager fr
 
 ```sh
 brew tap vitte-lang/vitte
-brew install vitte-lang/vitte/vitte
+brew install vitte
 vitte --version
 vittec --version
 vitte doctor
@@ -16,13 +16,13 @@ To update:
 
 ```sh
 brew update
-brew upgrade vitte-lang/vitte/vitte
+brew upgrade vitte
 ```
 
 To remove the Homebrew installation:
 
 ```sh
-brew uninstall vitte-lang/vitte/vitte
+brew uninstall vitte
 brew untap vitte-lang/vitte
 ```
 
@@ -59,9 +59,9 @@ The completion files live under `$(brew --prefix vitte)/share/vitte/completions/
 ```sh
 brew tap vitte-lang/vitte
 brew style Formula/vitte.rb
-brew audit --strict vitte-lang/vitte/vitte
-brew install --build-from-source vitte-lang/vitte/vitte
-brew test vitte-lang/vitte/vitte
+brew audit --strict vitte
+brew install --build-from-source vitte
+brew test vitte
 ```
 
 The formula test compiles and runs a Vitte program through QBE and the native C toolchain. The CI matrix additionally runs the upstream compiler suite, checks the produced executable format and architecture, and exercises package install, verify, update, and uninstall against the official registry.

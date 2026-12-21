@@ -12,8 +12,9 @@ The formula source URL is a Git commit archive from `vitte-lang/vitte`; its SHA-
 ## Build with Homebrew
 
 ```sh
-brew install --build-from-source vitte-lang/vitte/vitte
-brew test vitte-lang/vitte/vitte
+brew tap vitte-lang/vitte
+brew install --build-from-source vitte
+brew test vitte
 vitte doctor
 ```
 
@@ -53,9 +54,10 @@ Before running the upstream source-tree test suite, CI places Homebrew Python 3.
 Only a native runner may create a bottle for its own macOS or Linux platform tag. CI runs:
 
 ```sh
-brew install --build-bottle vitte-lang/vitte/vitte
-brew test vitte-lang/vitte/vitte
-brew bottle --json --root-url "$RELEASE_ASSET_ROOT" vitte-lang/vitte/vitte
+brew tap vitte-lang/vitte
+brew install --build-bottle vitte
+brew test vitte
+brew bottle --json --root-url "$RELEASE_ASSET_ROOT" vitte
 ```
 
 `brew bottle` performs Homebrew's relocatability checks and emits a tar archive plus JSON metadata. The validator accepts Homebrew's `any` and `any_skip_relocation` cellar values; both record a bottle that Homebrew can safely install into any Cellar. Homebrew gives the local archive a double-hyphen filename and records a single-hyphen HTTP filename in the JSON; the release workflow renames the archive to that recorded remote filename. It compares each archive's actual SHA-256 with the JSON before making any asset public. Cross-compiled archives and manually labelled tarballs are not treated as Homebrew bottles.

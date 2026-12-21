@@ -40,7 +40,7 @@ Registry archives are independent source packages. Package verification failure 
 Homebrew can build from the pinned source when no matching bottle is published:
 
 ```sh
-brew install --build-from-source vitte-lang/vitte/vitte
+brew install --build-from-source vitte
 ```
 
-Do not force a bottle tagged for another platform. Check `brew info vitte-lang/vitte/vitte` and the [release record](compatibility.md) for the tags actually available.
+Do not force a bottle tagged for another platform. Check `brew info vitte` and the [release record](compatibility.md) for the tags actually available.
