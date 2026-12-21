@@ -19,6 +19,14 @@ vitte doctor
 
 Homebrew chooses the host architecture. The formula explicitly maps Homebrew ARM hosts to Vitte's `aarch64` target and Intel hosts to `x86_64`; it rejects other CPU families instead of silently producing a mismatched compiler.
 
+The installed `vittec` also supports `--editor-json` for a versioned semantic snapshot:
+
+```sh
+vittec --editor-json src/main.vit > semantic.json
+```
+
+The command checks the complete input and writes resolved compiler scopes and symbols to standard output. It does not expose cursor queries or incremental editor updates. See the [compiler editor API reference](https://vitte-lang.org/tools/compiler-editor-api/) for the schema.
+
 ## Build and run a program
 
 ```sh

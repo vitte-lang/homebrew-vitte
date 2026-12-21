@@ -1,9 +1,10 @@
 class Vitte < Formula
   desc "Native compiler and package manager for the Vitte programming language"
   homepage "https://vitte-lang.org/"
-  url "https://github.com/vitte-lang/vitte/archive/2753a7eddc36aac30b1844e3ac9535bf2cf5df85.tar.gz"
+  url "https://github.com/vitte-lang/vitte/archive/d95f89f8250d2acbf9988aa5c8e613e678cc2226.tar.gz"
   version "1.0_12.2026"
-  sha256 "a9cd3e226411145279aa6e874356366ea54d09b76e07f674c1c3f8aa58c0765e"
+  revision 1
+  sha256 "550a63c0f550313834b18d09fe6868166807fa82797e8bfd6bc27595e69a0e63"
   license :cannot_represent # VitteFoundation Public License 1.0
 
   depends_on "openssl@4"
@@ -158,6 +159,9 @@ class Vitte < Formula
       .TP
       .B --emit-ir
       Emit QBE intermediate representation.
+      .TP
+      .B --editor-json
+      Check all input sources and write the versioned semantic snapshot as JSON to standard output. This is a batch whole-input interface; it does not provide cursor queries or incremental updates.
       .SH SEE ALSO
       vitte(1)
     EOS
