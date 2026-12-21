@@ -20,9 +20,10 @@ def git(*args: str) -> str:
     ).stdout
 
 
-def formula_fields(ref: str) -> tuple[str, str, str, str]:
+def formula_fields(ref: str) -> tuple[str, str, str, str, str]:
     contents = git("show", f"{ref}:Formula/vitte.rb")
     version = re.search(r'^\s*version\s+["\']([^"\']+)["\']\s*$', contents, re.MULTILINE)
+    revision = re.search(r'^\s*revision\s+(\d+)\s*$', contents, re.MULTILINE)
     source = re.search(
         r'^\s*url\s+["\'](https://github\.com/vitte-lang/vitte/archive/([0-9a-f]{40})\.tar\.gz)["\']\s*$',
         contents,
@@ -34,7 +35,9 @@ def formula_fields(ref: str) -> tuple[str, str, str, str]:
     without_bottle, bottle_blocks = re.subn(r"(?ms)^  bottle do\n.*?^  end\n", "", contents)
     if bottle_blocks > 1:
         raise ValueError(f"{ref} formula has more than one generated bottle block")
-    return version.group(1), source.group(1), checksum.group(1), without_bottle
+    formula_revision = int(revision.group(1)) if revision else 0
+    release_version = f"{version.group(1)}_{formula_revision}" if formula_revision else version.group(1)
+    return release_version, version.group(1), source.group(1), checksum.group(1), without_bottle
 
 
 def main() -> int:
@@ -59,9 +62,9 @@ def main() -> int:
 
         tagged = formula_fields(args.tag_sha)
         current = formula_fields(args.main_ref)
-        if tagged[:3] != current[:3]:
+        if tagged[:4] != current[:4]:
             raise ValueError("tagged formula version/source/checksum differ from current main")
-        if tagged[3] != current[3]:
+        if tagged[4] != current[4]:
             raise ValueError("tagged formula implementation differs from current main outside generated bottle metadata")
         if args.tag_name != f"v{current[0]}":
             raise ValueError(f"tag {args.tag_name!r} does not match formula version {current[0]!r}")

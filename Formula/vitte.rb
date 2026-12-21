@@ -1,11 +1,11 @@
 class Vitte < Formula
   desc "Native compiler and package manager for the Vitte programming language"
   homepage "https://vitte-lang.org/"
-  url "https://github.com/vitte-lang/vitte/archive/d95f89f8250d2acbf9988aa5c8e613e678cc2226.tar.gz"
+  url "https://github.com/vitte-lang/vitte/archive/4edc65f3d5c9ae1da9b2416e013c7f2e3b96166c.tar.gz"
   version "1.0_12.2026"
-  sha256 "550a63c0f550313834b18d09fe6868166807fa82797e8bfd6bc27595e69a0e63"
+  sha256 "aed88994940538d175ebfa5ba1400851ae383485b9969fa13a3f60aa176fb3a2"
   license :cannot_represent # VitteFoundation Public License 1.0
-  revision 1
+  revision 2
 
   depends_on "openssl@4"
   depends_on "python@3.14"
@@ -161,7 +161,7 @@ class Vitte < Formula
       Emit QBE intermediate representation.
       .TP
       .B --editor-json
-      Check all input sources and write the versioned semantic snapshot as JSON to standard output. This is a batch whole-input interface; it does not provide cursor queries or incremental updates.
+      Check all input sources and write the versioned semantic snapshot as JSON to standard output, including bounded nested alias, pointer, array, and slice element shapes. This is a batch whole-input interface; it does not provide cursor queries or incremental updates.
       .SH SEE ALSO
       vitte(1)
     EOS
@@ -179,8 +179,9 @@ class Vitte < Formula
   end
 
   test do
-    assert_equal "vittec #{version}", shell_output("#{bin}/vitte --version").strip
-    assert_equal "vittec #{version}", shell_output("#{bin}/vittec -v").strip
+    release_version = revision.positive? ? "#{version}_#{revision}" : version.to_s
+    assert_equal "vittec #{release_version}", shell_output("#{bin}/vitte --version").strip
+    assert_equal "vittec #{release_version}", shell_output("#{bin}/vittec -v").strip
     assert_path_exists lib/"vitte/vitte.c"
     assert_path_exists lib/"vitte/cli/vitte_packages.py"
     assert_path_exists formula_opt_bin("openssl@4")/"openssl"
