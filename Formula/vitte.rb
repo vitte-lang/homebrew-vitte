@@ -26,6 +26,8 @@ class Vitte < Formula
               "-Werror", "-pedantic", "-Wno-unused-parameter"].join(" ")
 
     # Build the compiler and POSIX driver for the native Homebrew host.
+    # Upstream source archives may contain tracked object files from another host.
+    system "make", "clean"
     system "make", "CC=#{ENV.cc}", "CFLAGS=#{cflags}", "LDFLAGS=#{ENV.ldflags}",
            "ARCH=#{target_arch}", "DEFAULT_TARGET=#{target_arch}",
            ".bin/vittec", ".bin/vitte"

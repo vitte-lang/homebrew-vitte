@@ -71,6 +71,7 @@ source_dir=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/vitte-source.XXXXXX")
 git clone --filter=blob:none --no-checkout https://github.com/vitte-lang/vitte.git "$source_dir"
 git -C "$source_dir" checkout --detach "$source_ref"
 cp "$source_dir/configs/$platform_config.mk" "$source_dir/config.mk"
+make -C "$source_dir" clean
 make -C "$source_dir" -j2 ARCH="$vitte_arch" DEFAULT_TARGET="$vitte_arch" check
 
 if [[ "${CREATE_BOTTLE:-0}" == 1 ]]; then
