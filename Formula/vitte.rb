@@ -3,8 +3,8 @@ class Vitte < Formula
   homepage "https://vitte-lang.org/"
   url "https://github.com/vitte-lang/vitte/archive/d95f89f8250d2acbf9988aa5c8e613e678cc2226.tar.gz"
   version "1.0_12.2026"
-  revision 1
   sha256 "550a63c0f550313834b18d09fe6868166807fa82797e8bfd6bc27595e69a0e63"
+  revision 1
   license :cannot_represent # VitteFoundation Public License 1.0
 
   depends_on "openssl@4"
