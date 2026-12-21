@@ -38,6 +38,8 @@ The Homebrew CI test creates a clean project, installs Core, IO, and Math from t
 
 CI also installs a temporary Homebrew receipt with version `0.0.0`, built from the same pinned source, then replaces it with the formula's actual version using `brew upgrade --build-from-source`. This exercises Homebrew's upgrade and relinking path. It does not claim that a previous Vitte compiler release was built or tested.
 
+Before running the upstream source-tree test suite, CI places Homebrew Python 3.14 and OpenSSL 4 ahead of system tools on `PATH`. The package-manager signature tests invoke `openssl` directly; this avoids using a system LibreSSL build without the required Ed25519 `pkeyutl -rawin` support.
+
 ## Homebrew bottle build
 
 Only a native runner may create a bottle for its own macOS or Linux platform tag. CI runs:

@@ -35,18 +35,19 @@ class Vitte < Formula
 
     bin.install ".bin/vittec"
     bin.install ".bin/vitte" => "vitte-real"
+    python_bin = bin/"vitte-private"
+    python_bin.mkpath
+    python_executable = formula_opt_bin("python@3.14")/"python3.14"
+    (python_bin/"python3").make_symlink(python_executable.relative_path_from(python_bin))
     (bin/"vitte").write <<~EOS
       #!/bin/sh
       set -eu
 
       script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+      PATH="$script_dir/vitte-private:$PATH"
       brew_command=$(command -v brew || true)
       if [ -n "$brew_command" ]; then
-        python_prefix=$("$brew_command" --prefix python@3.14 2>/dev/null || true)
         openssl_prefix=$("$brew_command" --prefix openssl@4 2>/dev/null || true)
-        if [ -n "$python_prefix" ] && [ -x "$python_prefix/bin/python3" ]; then
-          PATH="$python_prefix/bin:$PATH"
-        fi
         if [ -n "$openssl_prefix" ] && [ -x "$openssl_prefix/bin/openssl" ]; then
           PATH="$openssl_prefix/bin:$PATH"
         fi
@@ -57,7 +58,7 @@ class Vitte < Formula
         -V|--version|version) ;;
         *)
           if ! command -v python3 >/dev/null 2>&1; then
-            echo "vitte: Python 3 is required; reinstall the Homebrew python@3.14 dependency" >&2
+            echo "vitte: Homebrew Python 3.14 is required; reinstall the python@3.14 dependency" >&2
             exit 127
           fi
           ;;
@@ -179,6 +180,7 @@ class Vitte < Formula
     assert_path_exists lib/"vitte/cli/vitte_packages.py"
     assert_path_exists formula_opt_bin("openssl@4")/"openssl"
     assert_path_exists bin/"vitte-real"
+    assert_match "Python 3.14", shell_output("#{bin}/vitte-private/python3 --version")
     assert_path_exists man1/"vitte.1"
     assert_path_exists pkgshare/"completions/bash/vitte"
     assert_path_exists pkgshare/"completions/zsh/_vitte"
