@@ -27,6 +27,7 @@ brew update
 brew tap vitte-lang/vitte
 tap_root=$(brew --repository vitte-lang/vitte)
 cp "$repo_root/Formula/vitte.rb" "$tap_root/Formula/vitte.rb"
+brew trust --formula "$formula_name"
 brew style "$tap_root/Formula/vitte.rb"
 brew audit --strict "$formula_name"
 

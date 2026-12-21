@@ -118,6 +118,7 @@ jobs:
           brew tap vitte-lang/vitte
           tap_formula="$(brew --repository vitte-lang/vitte)/Formula/vitte.rb"
           cp Formula/vitte.rb "$tap_formula"
+          brew trust --formula vitte-lang/vitte/vitte
           brew bottle --merge --write --no-commit vitte--*.bottle.json
           brew style "$tap_formula"
           brew audit --strict vitte-lang/vitte/vitte
