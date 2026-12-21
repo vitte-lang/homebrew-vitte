@@ -13,6 +13,7 @@ The formula source URL is a Git commit archive from `vitte-lang/vitte`; its SHA-
 
 ```sh
 brew tap vitte-lang/vitte
+brew trust --formula vitte-lang/vitte/vitte
 brew install --build-from-source vitte
 brew test vitte
 vitte doctor
@@ -55,6 +56,7 @@ Only a native runner may create a bottle for its own macOS or Linux platform tag
 
 ```sh
 brew tap vitte-lang/vitte
+brew trust --formula vitte-lang/vitte/vitte
 brew install --build-bottle vitte
 brew test vitte
 brew bottle --json --root-url "$RELEASE_ASSET_ROOT" vitte

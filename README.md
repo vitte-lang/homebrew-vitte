@@ -6,6 +6,7 @@ This tap installs the current Vitte compiler and command line package manager fr
 
 ```sh
 brew tap vitte-lang/vitte
+brew trust --formula vitte-lang/vitte/vitte
 brew install vitte
 vitte --version
 vittec --version
@@ -58,6 +59,7 @@ The completion files live under `$(brew --prefix vitte)/share/vitte/completions/
 
 ```sh
 brew tap vitte-lang/vitte
+brew trust --formula vitte-lang/vitte/vitte
 brew style Formula/vitte.rb
 brew audit --strict vitte
 brew install --build-from-source vitte

@@ -40,7 +40,20 @@ Registry archives are independent source packages. Package verification failure 
 Homebrew can build from the pinned source when no matching bottle is published:
 
 ```sh
+brew tap vitte-lang/vitte
+brew trust --formula vitte-lang/vitte/vitte
 brew install --build-from-source vitte
 ```
 
 Do not force a bottle tagged for another platform. Check `brew info vitte` and the [release record](compatibility.md) for the tags actually available.
+
+## Formula is from an untrusted tap
+
+Homebrew requires explicit trust before it evaluates a formula from a non-official tap. Trust only the Vitte formula, then install it by its short name:
+
+```sh
+brew trust --formula vitte-lang/vitte/vitte
+brew install vitte
+```
+
+Trusting `vitte-lang/vitte` instead grants trust to every current and future formula, cask, and external command in the tap. Formula-specific trust is the narrower choice.
