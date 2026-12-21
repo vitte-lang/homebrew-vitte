@@ -4,6 +4,7 @@
 
 1. Update `Formula/vitte.rb` to a source snapshot that exists in `vitte-lang/vitte` and verify the source archive SHA-256 independently.
 2. Set `version` to the version reported by that compiler snapshot.
+   If the upstream version is unchanged and the formula source or packaging changes, increment Homebrew's `revision` instead of reusing an existing release tag. The current release workflow accepts tags named `v<version>` only, so it cannot publish bottles for a same-version revision; source installation remains available after the formula change merges. Do not claim revision-specific bottle coverage until the release workflow and tag policy support a distinct revision tag.
 3. Keep the lean payload: compiler, driver, package manager, runtime essentials, documentation, generated man pages, and generated completions. Do not copy optional packages or editor integrations into the formula.
 4. Run formula style, strict audit, source build, compiler tests, and package-manager smoke checks before tagging.
 
