@@ -36,6 +36,8 @@ The driver uses QBE to generate native code and the host C toolchain to assemble
 
 The Homebrew CI test creates a clean project, installs Core, IO, and Math from the official registry, lists and verifies the installed source archives, runs `vitte update`, and compiles a consumer that imports `io/buffer` and `math/absolute`. It confirms that removing Core while IO and Math depend on it is rejected, then removes Math, IO, and Core in dependency order. This validates package-manager operation without embedding those packages in the Homebrew keg.
 
+CI also installs a temporary Homebrew receipt with version `0.0.0`, built from the same pinned source, then replaces it with the formula's actual version using `brew upgrade --build-from-source`. This exercises Homebrew's upgrade and relinking path. It does not claim that a previous Vitte compiler release was built or tested.
+
 ## Homebrew bottle build
 
 Only a native runner may create a bottle for its own macOS or Linux platform tag. CI runs:
@@ -47,3 +49,5 @@ brew bottle --json --root-url "$RELEASE_ASSET_ROOT" vitte-lang/vitte/vitte
 ```
 
 `brew bottle` performs Homebrew's relocatability checks and emits a tar archive plus JSON metadata. Homebrew gives the local archive a double-hyphen filename and records a single-hyphen HTTP filename in the JSON; the release workflow renames the archive to that recorded remote filename. It compares each archive's actual SHA-256 with the JSON before making any asset public. Cross-compiled archives and manually labelled tarballs are not treated as Homebrew bottles.
+
+Each matrix job also merges a temporary copy of its bottle metadata with a local file URL, installs the resulting archive using `brew install --force-bottle`, runs the formula test and registry smoke test again, checks the executable architecture, and uninstalls it. The uploaded JSON retains the official GitHub Release URL.

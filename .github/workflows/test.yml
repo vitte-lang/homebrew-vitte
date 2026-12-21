@@ -52,13 +52,13 @@ jobs:
       TARGET_ARCH: ${{ matrix.arch }}
     steps:
       - name: Check out tap
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Homebrew on Linux
         if: runner.os == 'Linux'
-        env:
-          NONINTERACTIVE: "1"
-        run: /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+        run: ./scripts/install-homebrew-linux.sh
 
       - name: Add Linux Homebrew to PATH
         if: runner.os == 'Linux'

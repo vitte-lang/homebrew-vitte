@@ -26,17 +26,16 @@ def target_for(tag: str, bottle: dict) -> tuple[str, str]:
     tab = bottle.get("tab", {})
     built_on = tab.get("built_on", {})
     os_name = str(built_on.get("os", "")).lower()
+    os_version = str(built_on.get("os_version", "")).lower()
+    host_os = f"{os_name} {os_version}"
     machine_arch = str(tab.get("arch", "")).lower()
 
-    if "mac" in os_name or "darwin" in os_name:
-        target_os = "macos"
-        if tag.startswith("arm64_") and machine_arch in {"arm64", "aarch64"}:
-            target_arch = "arm64"
-        elif tag.startswith("x86_64_") and machine_arch == "x86_64":
-            target_arch = "x86_64"
-        else:
-            raise ValueError(f"macOS platform tag and architecture disagree: {tag}, {machine_arch}")
-    elif "linux" in os_name:
+    # Homebrew's macOS tags include release codenames (for example tahoe),
+    # while Linux tags end in _linux. Classify from the tag and reject only
+    # contradictory host metadata so codenames are not mistaken for unknown OSes.
+    if tag.endswith("_linux"):
+        if host_os and not any(token in host_os for token in ("linux", "ubuntu", "debian", "fedora")):
+            raise ValueError(f"Linux platform tag conflicts with host metadata: {tag}, {host_os}")
         target_os = "linux"
         if tag.startswith(("aarch64_", "arm64_")) and machine_arch in {"arm64", "aarch64"}:
             target_arch = "aarch64"
@@ -44,8 +43,18 @@ def target_for(tag: str, bottle: dict) -> tuple[str, str]:
             target_arch = "x86_64"
         else:
             raise ValueError(f"Linux platform tag and architecture disagree: {tag}, {machine_arch}")
+    elif tag.startswith("arm64_") or tag.startswith("x86_64_"):
+        if "linux" in host_os:
+            raise ValueError(f"macOS platform tag conflicts with Linux host metadata: {tag}, {host_os}")
+        target_os = "macos"
+        if tag.startswith("arm64_") and machine_arch in {"arm64", "aarch64"}:
+            target_arch = "arm64"
+        elif tag.startswith("x86_64_") and machine_arch == "x86_64":
+            target_arch = "x86_64"
+        else:
+            raise ValueError(f"macOS platform tag and architecture disagree: {tag}, {machine_arch}")
     else:
-        raise ValueError(f"unsupported or unrecognized bottle host OS: {built_on.get('os')!r}")
+        raise ValueError(f"unsupported bottle platform tag: {tag}")
 
     if target_os == "linux" and not tag.endswith("_linux"):
         raise ValueError(f"Linux bottle has an unexpected platform tag: {tag}")
@@ -58,6 +67,7 @@ def verify_payload(archive_path: pathlib.Path) -> None:
 
     required = (
         "bin/vitte",
+        "bin/vitte-real",
         "bin/vittec",
         "lib/vitte/vitte.c",
         "lib/vitte/vitte_io.c",
@@ -105,19 +115,33 @@ def read_bottle(json_path: pathlib.Path, formula_version: str, *, normalize_file
     local_filename = metadata.get("local_filename") or filename
     local_path = json_path.parent / local_filename
     remote_path = json_path.parent / filename
-    archive_path = remote_path if remote_path.is_file() else local_path
-    if not archive_path.is_file():
+    expected_hash = str(metadata.get("sha256", "")).lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", expected_hash):
+        raise ValueError(f"{json_path}: bottle JSON does not contain a valid SHA-256")
+
+    candidates = [path for path in dict.fromkeys((local_path, remote_path)) if path.is_file()]
+    if not candidates:
         raise ValueError(f"{json_path}: expected bottle archive is missing (looked for {local_path} and {remote_path})")
+
+    matching = [
+        path for path in candidates
+        if hashlib.sha256(path.read_bytes()).hexdigest() == expected_hash
+    ]
+    if not matching:
+        observed = ", ".join(f"{path.name}={hashlib.sha256(path.read_bytes()).hexdigest()}" for path in candidates)
+        raise ValueError(f"{json_path}: no bottle archive matches SHA-256 {expected_hash} ({observed})")
+    archive_path = remote_path if remote_path in matching else matching[0]
 
     if normalize_filename and archive_path != remote_path:
         if remote_path.exists():
-            raise ValueError(f"{json_path}: both local and remote bottle filenames already exist")
+            remote_path.unlink()
         archive_path.rename(remote_path)
         archive_path = remote_path
+    if normalize_filename and local_path != remote_path and local_path.exists():
+        local_path.unlink()
 
-    expected_hash = str(metadata.get("sha256", "")).lower()
     actual_hash = hashlib.sha256(archive_path.read_bytes()).hexdigest()
-    if not re.fullmatch(r"[0-9a-f]{64}", expected_hash) or actual_hash != expected_hash:
+    if actual_hash != expected_hash:
         raise ValueError(f"{archive_path}: SHA-256 does not match the bottle JSON")
 
     verify_payload(archive_path)

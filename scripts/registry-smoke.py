@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -12,11 +13,17 @@ import tempfile
 
 def run(args: list[str], cwd: pathlib.Path, *, check: bool = True) -> subprocess.CompletedProcess[str]:
     print("+", " ".join(args), flush=True)
-    result = subprocess.run(args, cwd=cwd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    # Commands are passed as an argv list; do not invoke a shell or interpolate registry data.
+    result = subprocess.run(args, cwd=cwd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False)
     print(result.stdout, end="", flush=True)
     if check and result.returncode:
         raise subprocess.CalledProcessError(result.returncode, args, result.stdout)
     return result
+
+
+def package_is_listed(output: str, package: str) -> bool:
+    package_name = re.escape(package)
+    return re.search(rf"(?im)^\s*{package_name}(?:\s|$)", output) is not None
 
 
 def main() -> int:
@@ -35,7 +42,7 @@ def main() -> int:
 
         listed = run([vitte, "list"], project).stdout
         for package in ("core", "io", "math"):
-            if package not in listed:
+            if not package_is_listed(listed, package):
                 raise RuntimeError(f"registry list omitted installed package {package!r}")
             run([vitte, "verify", package], project)
 
@@ -71,7 +78,7 @@ proc main()
             run([vitte, "uninstall", package], project)
 
         remaining = run([vitte, "list"], project).stdout.lower()
-        if any(line.startswith(("core ", "io ", "math ")) for line in remaining.splitlines()):
+        if any(package_is_listed(remaining, package) for package in ("core", "io", "math")):
             raise RuntimeError("one or more smoke-test packages remain installed")
 
     print("registry smoke test: install, verify, update, import, native run, and uninstall passed")

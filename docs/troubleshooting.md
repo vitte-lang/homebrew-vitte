@@ -10,6 +10,8 @@ vitte doctor --verbose
 
 Homebrew installs QBE and Python for the Vitte driver. A native Vitte program also needs a host C compiler, assembler, and linker. On macOS, install the Xcode Command Line Tools if `cc` or the Apple linker is unavailable. On Linux, install the distribution's compiler/build toolchain.
 
+The `vitte` command looks for `python3` on `PATH`. If the Homebrew `python@3.14` dependency is keg-only and is not on `PATH`, the wrapper asks the active Homebrew installation for that dependency's prefix. If Python cannot be found, reinstall the formula dependency with `brew reinstall python@3.14` and check that the same Homebrew `brew` command is available on `PATH`.
+
 ## Homebrew cannot link over an existing file
 
 A separate manual install may already own `/usr/local/bin/vitte` or `/usr/local/bin/vittec`, especially on Intel macOS. Do not use `brew link --overwrite` if you need to preserve those files. The formula's versioned keg can be used directly:

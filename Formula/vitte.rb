@@ -32,7 +32,37 @@ class Vitte < Formula
            "ARCH=#{target_arch}", "DEFAULT_TARGET=#{target_arch}",
            ".bin/vittec", ".bin/vitte"
 
-    bin.install ".bin/vittec", ".bin/vitte"
+    bin.install ".bin/vittec"
+    bin.install ".bin/vitte" => "vitte-real"
+    (bin/"vitte").write <<~EOS
+      #!/bin/sh
+      set -eu
+
+      script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+      if ! command -v python3 >/dev/null 2>&1; then
+        brew_command=$(command -v brew || true)
+        if [ -n "$brew_command" ]; then
+          python_prefix=$("$brew_command" --prefix python@3.14 2>/dev/null || true)
+          if [ -n "$python_prefix" ] && [ -x "$python_prefix/bin/python3" ]; then
+            PATH="$python_prefix/bin:$PATH"
+            export PATH
+          fi
+        fi
+      fi
+
+      case ${1:-} in
+        -V|--version|version) ;;
+        *)
+          if ! command -v python3 >/dev/null 2>&1; then
+            echo "vitte: Python 3 is required; reinstall the Homebrew python@3.14 dependency" >&2
+            exit 127
+          fi
+          ;;
+      esac
+
+      exec "$script_dir/vitte-real" "$@"
+    EOS
+    chmod 0755, bin/"vitte"
 
     # The driver locates the hosted runtime and Python package-manager helpers
     # relative to Homebrew's linked bin/lib directories, including custom prefixes.
@@ -144,6 +174,7 @@ class Vitte < Formula
     assert_equal "vittec #{version}", shell_output("#{bin}/vittec -v").strip
     assert_path_exists lib/"vitte/vitte.c"
     assert_path_exists lib/"vitte/cli/vitte_packages.py"
+    assert_path_exists bin/"vitte-real"
     assert_path_exists man1/"vitte.1"
     assert_path_exists pkgshare/"completions/bash/vitte"
     assert_path_exists pkgshare/"completions/zsh/_vitte"

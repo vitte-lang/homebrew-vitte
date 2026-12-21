@@ -23,44 +23,66 @@ if [[ "$TARGET_ARCH" == arm64 && "$actual_arch" != arm64 ]] || [[ "$TARGET_ARCH"
   exit 1
 fi
 
+verify_installed_architecture() {
+  local compiler_path description reported_arch
+  compiler_path=$(brew --prefix vitte)/bin/vittec
+  description=$(file -b "$compiler_path")
+  echo "Installed compiler: $compiler_path"
+  echo "Executable format: $description"
+  if [[ "$TARGET_OS" == macos ]]; then
+    reported_arch=$(lipo -archs "$compiler_path")
+    if [[ "$reported_arch" != "$binary_arch" ]]; then
+      echo "Mach-O architecture mismatch: expected $binary_arch, got $reported_arch" >&2
+      return 1
+    fi
+    file "$(brew --prefix vitte)/bin/vitte" "$compiler_path"
+  else
+    if [[ "$binary_arch" == aarch64 ]]; then
+      grep -q 'ARM aarch64' <<<"$description"
+    else
+      grep -q 'x86-64' <<<"$description"
+    fi
+    readelf -h "$compiler_path" | sed -n '/Class:/p; /Machine:/p'
+  fi
+}
+
 brew update
 brew tap vitte-lang/vitte
 tap_root=$(brew --repository vitte-lang/vitte)
-cp "$repo_root/Formula/vitte.rb" "$tap_root/Formula/vitte.rb"
+formula_path="$tap_root/Formula/vitte.rb"
+cp "$repo_root/Formula/vitte.rb" "$formula_path"
 brew trust --formula "$formula_name"
-brew style "$tap_root/Formula/vitte.rb"
+brew style "$formula_path"
 brew audit --strict "$formula_name"
 
-if [[ "${CREATE_BOTTLE:-0}" == 1 ]]; then
-  : "${RELEASE_ASSET_ROOT:?RELEASE_ASSET_ROOT is required when CREATE_BOTTLE=1}"
-  brew install --build-bottle "$formula_name"
-else
-  brew install --build-from-source "$formula_name"
-fi
+upgrade_fixture=$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/vitte-old-formula.XXXXXX")
+python3 - "$repo_root/Formula/vitte.rb" "$upgrade_fixture" <<'PY'
+import pathlib
+import re
+import sys
+
+source = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+fixture, count = re.subn(r'(?m)^  version "[^"]+"$', '  version "0.0.0"', source, count=1)
+if count != 1:
+    raise SystemExit("could not create the synthetic older Homebrew upgrade fixture")
+pathlib.Path(sys.argv[2]).write_text(fixture, encoding="utf-8")
+PY
+cp "$upgrade_fixture" "$formula_path"
+brew trust --formula "$formula_name"
+brew install --build-from-source "$formula_name"
+
+# The tap's former 0.1.1 release has no reliable native assets on all four
+# platforms. Build the exact pinned source once as version 0.0.0 so brew
+# upgrade exercises a real installed older receipt without claiming that an
+# older compiler release was tested.
+cp "$repo_root/Formula/vitte.rb" "$formula_path"
+brew trust --formula "$formula_name"
+brew upgrade --build-from-source "$formula_name"
 
 brew test --verbose "$formula_name"
 python3 "$repo_root/scripts/registry-smoke.py"
 
-compiler_bin="$(brew --prefix vitte)/bin/vittec"
-driver_bin="$(brew --prefix vitte)/bin/vitte"
-file_description=$(file -b "$compiler_bin")
-echo "Installed compiler: $compiler_bin"
-echo "Executable format: $file_description"
-if [[ "$TARGET_OS" == macos ]]; then
-  reported_arch=$(lipo -archs "$compiler_bin")
-  if [[ "$reported_arch" != "$binary_arch" ]]; then
-    echo "Mach-O architecture mismatch: expected $binary_arch, got $reported_arch" >&2
-    exit 1
-  fi
-  file "$driver_bin" "$compiler_bin"
-else
-  if [[ "$binary_arch" == aarch64 ]]; then
-    grep -q 'ARM aarch64' <<<"$file_description"
-  else
-    grep -q 'x86-64' <<<"$file_description"
-  fi
-  readelf -h "$compiler_bin" | sed -n '/Class:/p; /Machine:/p'
-fi
+verify_installed_architecture
 
 source_ref=$(sed -nE 's#^[[:space:]]*url "https://github.com/vitte-lang/vitte/archive/([0-9a-f]{40})\.tar\.gz"$#\1#p' "$repo_root/Formula/vitte.rb")
 if [[ ! "$source_ref" =~ ^[0-9a-f]{40}$ ]]; then
@@ -75,12 +97,38 @@ make -C "$source_dir" clean
 make -C "$source_dir" -j2 ARCH="$vitte_arch" DEFAULT_TARGET="$vitte_arch" check
 
 if [[ "${CREATE_BOTTLE:-0}" == 1 ]]; then
+  : "${RELEASE_ASSET_ROOT:?RELEASE_ASSET_ROOT is required when CREATE_BOTTLE=1}"
+  brew uninstall "$formula_name"
+  brew install --build-bottle "$formula_name"
+  brew test --verbose "$formula_name"
   brew bottle --json --root-url "$RELEASE_ASSET_ROOT" "$formula_name"
   python3 "$repo_root/scripts/verify-bottles.py" \
     --expected-os "$TARGET_OS" --expected-arch "$TARGET_ARCH" --normalize-filenames
+
+  local_bottle_json=$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/vitte-local-bottle.XXXXXX.json")
+  python3 - "$local_bottle_json" <<'PY'
+import json
+import pathlib
+import sys
+
+bottle_files = sorted(pathlib.Path.cwd().glob("vitte--*.bottle.json"))
+if len(bottle_files) != 1:
+    raise SystemExit(f"expected exactly one native bottle JSON, found {len(bottle_files)}")
+metadata = json.loads(bottle_files[0].read_text(encoding="utf-8"))
+entry = next(iter(metadata.values()))
+entry["bottle"]["root_url"] = pathlib.Path.cwd().resolve().as_uri()
+pathlib.Path(sys.argv[1]).write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+PY
+  brew bottle --merge --write --no-commit "$local_bottle_json"
+  brew uninstall "$formula_name"
+  brew install --force-bottle "$formula_name"
+  brew test --verbose "$formula_name"
+  python3 "$repo_root/scripts/registry-smoke.py"
+  verify_installed_architecture
 fi
 
-brew upgrade "$formula_name"
+compiler_bin="$(brew --prefix vitte)/bin/vittec"
+driver_bin="$(brew --prefix vitte)/bin/vitte"
 brew uninstall "$formula_name"
 if [[ -x "$driver_bin" || -x "$compiler_bin" ]]; then
   echo "Homebrew uninstall left a compiler executable linked in the prefix" >&2
