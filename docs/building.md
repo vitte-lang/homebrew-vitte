@@ -6,7 +6,7 @@ The formula source URL is a Git commit archive from `vitte-lang/vitte`; its SHA-
 
 - Homebrew on macOS or Linux.
 - A supported 64-bit host: macOS `arm64` or `x86_64`, Linux `aarch64` or `x86_64`.
-- The Homebrew formula dependencies `qbe` and `python@3.14`.
+- The Homebrew formula dependencies `qbe`, `python@3.14`, and `openssl@4`.
 - A working host C compiler, assembler, and linker for building native Vitte programs. These are platform toolchain requirements, not compiler binaries bundled by the formula.
 
 ## Build with Homebrew

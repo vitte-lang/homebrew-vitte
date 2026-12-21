@@ -105,7 +105,7 @@ if [[ "${CREATE_BOTTLE:-0}" == 1 ]]; then
   python3 "$repo_root/scripts/verify-bottles.py" \
     --expected-os "$TARGET_OS" --expected-arch "$TARGET_ARCH" --normalize-filenames
 
-  local_bottle_json=$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/vitte-local-bottle.XXXXXX.json")
+  local_bottle_json=$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/vitte-local-bottle.XXXXXX")
   python3 - "$local_bottle_json" <<'PY'
 import json
 import pathlib

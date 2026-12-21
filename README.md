@@ -30,7 +30,7 @@ Uninstalling this formula removes only its Homebrew keg and links. It does not r
 
 ## Supported build hosts
 
-The formula selects the host architecture and currently targets macOS `arm64` and `x86_64`, and Linux `aarch64` and `x86_64`. Source builds use Homebrew's `qbe` and `python@3.14` dependencies. Running native programs also requires a working host C compiler, assembler, and linker (`cc`, `as`, and the platform linker); macOS users may need Xcode Command Line Tools, and Linux users may need their distribution's build tools.
+The formula selects the host architecture and currently targets macOS `arm64` and `x86_64`, and Linux `aarch64` and `x86_64`. Source builds use Homebrew's `qbe`, `python@3.14`, and `openssl@4` dependencies. The driver prefers Homebrew's Python and OpenSSL executables so package management can verify Ed25519 signatures consistently across hosts. Running native programs also requires a working host C compiler, assembler, and linker (`cc`, `as`, and the platform linker); macOS users may need Xcode Command Line Tools, and Linux users may need their distribution's build tools.
 
 Homebrew bottles are published only for target tags produced and checked by the release matrix. See [the compatibility record](docs/compatibility.md) for per-target evidence and release assets. A platform without a published bottle can still build this formula from its pinned source with Homebrew.
 

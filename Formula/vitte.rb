@@ -6,6 +6,7 @@ class Vitte < Formula
   sha256 "a9cd3e226411145279aa6e874356366ea54d09b76e07f674c1c3f8aa58c0765e"
   license :cannot_represent # VitteFoundation Public License 1.0
 
+  depends_on "openssl@4"
   depends_on "python@3.14"
   depends_on "qbe"
 
@@ -39,15 +40,17 @@ class Vitte < Formula
       set -eu
 
       script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-      if ! command -v python3 >/dev/null 2>&1; then
-        brew_command=$(command -v brew || true)
-        if [ -n "$brew_command" ]; then
-          python_prefix=$("$brew_command" --prefix python@3.14 2>/dev/null || true)
-          if [ -n "$python_prefix" ] && [ -x "$python_prefix/bin/python3" ]; then
-            PATH="$python_prefix/bin:$PATH"
-            export PATH
-          fi
+      brew_command=$(command -v brew || true)
+      if [ -n "$brew_command" ]; then
+        python_prefix=$("$brew_command" --prefix python@3.14 2>/dev/null || true)
+        openssl_prefix=$("$brew_command" --prefix openssl@4 2>/dev/null || true)
+        if [ -n "$python_prefix" ] && [ -x "$python_prefix/bin/python3" ]; then
+          PATH="$python_prefix/bin:$PATH"
         fi
+        if [ -n "$openssl_prefix" ] && [ -x "$openssl_prefix/bin/openssl" ]; then
+          PATH="$openssl_prefix/bin:$PATH"
+        fi
+        export PATH
       fi
 
       case ${1:-} in
@@ -174,6 +177,7 @@ class Vitte < Formula
     assert_equal "vittec #{version}", shell_output("#{bin}/vittec -v").strip
     assert_path_exists lib/"vitte/vitte.c"
     assert_path_exists lib/"vitte/cli/vitte_packages.py"
+    assert_path_exists formula_opt_bin("openssl@4")/"openssl"
     assert_path_exists bin/"vitte-real"
     assert_path_exists man1/"vitte.1"
     assert_path_exists pkgshare/"completions/bash/vitte"
