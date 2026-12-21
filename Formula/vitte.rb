@@ -1,101 +1,194 @@
 class Vitte < Formula
-  desc "Native compiler for the Vitte programming language"
-  homepage "https://github.com/vitte-lang/vitte"
-  url "https://github.com/vitte-lang/vitte/archive/refs/tags/v0.1.1.tar.gz"
-  sha256 "987bf28a16b33b2572134ef3bd2507d6b6e5a50a6ebdc8af905f096235e7b8b6"
+  desc "Native compiler and package manager for the Vitte programming language"
+  homepage "https://vitte-lang.org/"
+  url "https://github.com/vitte-lang/vitte/archive/2753a7eddc36aac30b1844e3ac9535bf2cf5df85.tar.gz"
+  version "1.0_12.2026"
+  sha256 "a9cd3e226411145279aa6e874356366ea54d09b76e07f674c1c3f8aa58c0765e"
   license :cannot_represent # VitteFoundation Public License 1.0
-  revision 2
-  # Upstream restarted version numbering after the former 2.0.0 package.
-  version_scheme 1
 
-  depends_on "python@3.14" => :build
-
-  on_macos do
-    on_arm do
-      resource "native-compiler" do
-        url "https://github.com/vitte-lang/vitte/releases/download/v0.1.1/vitte-0.1.1-macos-arm64.pkg"
-        sha256 "de990088d2f4a4b0953e4b12b9dee7d55254eb6de13e6fa20c854e6f55c2ccfe"
-      end
-    end
-  end
-
-  on_linux do
-    on_intel do
-      resource "native-compiler" do
-        url "https://github.com/vitte-lang/vitte/releases/download/v0.1.1/vitte-0.1.1-portable-linux-amd64.tar.gz"
-        sha256 "1926958317b20368f491508337b49b4d8896cf9eac1453bed397c06947349375"
-      end
-    end
-  end
+  depends_on "openssl@4"
+  depends_on "python@3.14"
+  depends_on "qbe"
 
   def install
-    if (OS.mac? && Hardware::CPU.arm?) || (OS.linux? && Hardware::CPU.intel?)
-      resource("native-compiler").stage do
-        if OS.mac?
-          # Expand the upstream payload without running package scripts.
-          system "/usr/sbin/pkgutil", "--expand-full", "vitte-#{version}-macos-arm64.pkg", "expanded"
-          native_binary = "expanded/vitte-component.pkg/Payload/usr/local/libexec/vitte/vitte"
-        else
-          native_binary = "libexec/vitte/vitte"
-        end
-        (buildpath/"build/bin").install native_binary => "vitte"
-      end
+    if !OS.mac? && !OS.linux?
+      odie "Vitte Homebrew builds are supported on macOS and Linux"
+    end
+
+    target_arch = if Hardware::CPU.arm?
+      "aarch64"
+    elsif Hardware::CPU.intel?
+      "x86_64"
     else
-      system "make", "MODE=release", "CC=#{ENV.cc}", "all"
+      odie "Vitte Homebrew builds support only arm64 and x86_64 hosts"
     end
 
-    platform = OS.mac? ? "macos" : "linux"
-    arch = Hardware::CPU.arm? ? "arm64" : "amd64"
-    system "sh", "scripts/stage-installer-payload.sh", "stage", platform, arch, "unix"
-    prefix.install Dir["stage/usr/local/*"]
+    cflags = [ENV.cflags, "-O2", "-pipe", "-std=c11", "-D_XOPEN_SOURCE=700", "-Iinclude", "-Wall", "-Wextra",
+              "-Werror", "-pedantic", "-Wno-unused-parameter"].join(" ")
 
-    # Resolve resources inside this keg when invoked through Homebrew symlinks.
-    %w[vitte vittec vitte-installer-doctor].each do |command|
-      inreplace bin/command,
-                "prefix=${VITTE_INSTALL_PREFIX:-${bindir%/bin}}",
-                "prefix=${VITTE_INSTALL_PREFIX:-#{prefix}}"
-    end
+    # Build the compiler and POSIX driver for the native Homebrew host.
+    # Upstream source archives may contain tracked object files from another host.
+    system "make", "clean"
+    system "make", "CC=#{ENV.cc}", "CFLAGS=#{cflags}", "LDFLAGS=#{ENV.ldflags}",
+           "ARCH=#{target_arch}", "DEFAULT_TARGET=#{target_arch}",
+           ".bin/vittec", ".bin/vitte"
 
-    bash_completion.install "completions/bash/vitte"
-    zsh_completion.install "completions/zsh/_vitte"
-    fish_completion.install "completions/fish/vitte.fish"
+    bin.install ".bin/vittec"
+    bin.install ".bin/vitte" => "vitte-real"
+    (bin/"vitte").write <<~EOS
+      #!/bin/sh
+      set -eu
 
-    # Install the upstream editor resources into Homebrew's shared directories.
-    (share/"vim/vimfiles").install Dir["editors/vim/*"]
-    (share/"emacs/site-lisp/vitte").install "editors/emacs/vitte-mode.el",
-                                             "editors/emacs/vitte-indent.el"
-    (share/"emacs/site-lisp/vitte/snippets").install "editors/emacs/snippets/vitte-mode"
-    (share/"emacs/site-lisp/site-start.d/vitte-init.el").write <<~EOS
-      (add-to-list 'load-path "#{opt_share}/emacs/site-lisp/vitte")
-      (autoload 'vitte-mode "vitte-mode" "Major mode for Vitte." t)
-      (add-to-list 'auto-mode-alist '("\\\\.\\\\(?:vit\\\\|vitte\\\\|vitl\\\\)\\\\'" . vitte-mode))
+      script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+      brew_command=$(command -v brew || true)
+      if [ -n "$brew_command" ]; then
+        python_prefix=$("$brew_command" --prefix python@3.14 2>/dev/null || true)
+        openssl_prefix=$("$brew_command" --prefix openssl@4 2>/dev/null || true)
+        if [ -n "$python_prefix" ] && [ -x "$python_prefix/bin/python3" ]; then
+          PATH="$python_prefix/bin:$PATH"
+        fi
+        if [ -n "$openssl_prefix" ] && [ -x "$openssl_prefix/bin/openssl" ]; then
+          PATH="$openssl_prefix/bin:$PATH"
+        fi
+        export PATH
+      fi
+
+      case ${1:-} in
+        -V|--version|version) ;;
+        *)
+          if ! command -v python3 >/dev/null 2>&1; then
+            echo "vitte: Python 3 is required; reinstall the Homebrew python@3.14 dependency" >&2
+            exit 127
+          fi
+          ;;
+      esac
+
+      exec "$script_dir/vitte-real" "$@"
     EOS
-    (share/"nano").install "editors/nano/vitte.nanorc"
-    (share/"geany/filedefs").install "editors/geany/filetypes.vitte.conf" => "filetypes.Vitte.conf"
-    (share/"geany/filedefs").install "editors/geany/snippets.vitte.conf"
+    chmod 0755, bin/"vitte"
+
+    # The driver locates the hosted runtime and Python package-manager helpers
+    # relative to Homebrew's linked bin/lib directories, including custom prefixes.
+    (lib/"vitte").install "rt/vitte.c", "rt/vitte_io.c", "rt/vitte.h", "VERSION"
+    cli = lib/"vitte/cli"
+    cli.install "scripts/vitte_cli.py", "scripts/vitte_packages.py"
+    public_keys = Dir["scripts/package-keys/*.pem"]
+    (cli/"package-keys").install public_keys unless public_keys.empty?
+
+    (share/"doc/vitte").install "CLI_SYSTEM.md", "PACKAGE_MANAGER.md", "STDLIB.md"
+
+    # Keep generated completions inside this keg so a previous manual install's
+    # standard completion files are never overwritten during brew link.
+    completions = pkgshare/"completions"
+    %w[bash zsh fish].each { |shell| (completions/shell).mkpath }
+    (completions/"bash/vitte").write Utils.safe_popen_read(bin/"vitte", "completion", "bash")
+    (completions/"zsh/_vitte").write Utils.safe_popen_read(bin/"vitte", "completion", "zsh")
+    (completions/"fish/vitte.fish").write Utils.safe_popen_read(bin/"vitte", "completion", "fish")
+
+    man1.mkpath
+    (man1/"vitte.1").write <<~'EOS'
+      .TH VITTE 1
+      .SH NAME
+      vitte \- Vitte compiler driver and package manager
+      .SH SYNOPSIS
+      .B vitte
+      [global-options] command [arguments]
+      .SH DESCRIPTION
+      The driver checks, builds, and runs Vitte programs, manages project dependencies, and reports host toolchain information. Native builds use QBE, a C compiler, assembler, linker, and the installed Vitte runtime.
+      .SH COMMANDS
+      .TP
+      .B check [SOURCE ...]
+      Check source code without linking a native executable.
+      .TP
+      .B build [SOURCE ...]
+      Compile and link a native program.
+      .TP
+      .B run [SOURCE ...]
+      Build and execute a native program.
+      .TP
+      .B install NAME[@VERSION]
+      Install a project dependency from the configured Vitte registry.
+      .TP
+      .B update [NAME]
+      Update locked project dependency versions within their constraints.
+      .TP
+      .B list
+      List project-installed dependencies.
+      .TP
+      .B uninstall NAME
+      Remove a project dependency.
+      .TP
+      .B doctor [--verbose]
+      Inspect the installed compiler, runtime, QBE, and C toolchain.
+      .SH ENVIRONMENT
+      .TP
+      .B VITTE_ROOT
+      Override the installed runtime root.
+      .TP
+      .B VITTE_PATH
+      Add module search roots.
+      .TP
+      .B VITTE_CC, VITTE_QBE
+      Select the native C compiler and QBE executable.
+      .SH SEE ALSO
+      vittec(1)
+    EOS
+
+    (man1/"vittec.1").write <<~'EOS'
+      .TH VITTEC 1
+      .SH NAME
+      vittec \- Vitte language frontend compiler
+      .SH SYNOPSIS
+      .B vittec
+      [options] source.vit [source.vitl ...]
+      .SH DESCRIPTION
+      vittec parses and type-checks Vitte source and can emit the QBE intermediate representation used by the Vitte driver. Use vitte for native compile-and-link workflows.
+      .SH OPTIONS
+      .TP
+      .B -v
+      Print the compiler version.
+      .TP
+      .B -h
+      Print command usage.
+      .TP
+      .B --check
+      Check source without emitting a native executable.
+      .TP
+      .B --emit-ir
+      Emit QBE intermediate representation.
+      .SH SEE ALSO
+      vitte(1)
+    EOS
   end
 
   def caveats
     <<~EOS
-      To enable Nano highlighting, add to ~/.nanorc:
-        include "#{opt_share}/nano/vitte.nanorc"
+      Bash, Zsh, and Fish completion files are installed under:
+        #{pkgshare}/completions
 
-      Geany snippets are available in:
-        #{opt_share}/geany/filedefs/snippets.vitte.conf
-      Merge them into your Geany snippets configuration as needed.
+      They are kept in the versioned keg to avoid replacing completion files
+      from an existing manual installation. Add the shell-specific file to
+      your shell setup if automatic completion is required.
     EOS
   end
 
   test do
-    assert_match "vitte #{version}", shell_output("#{bin}/vitte --version")
-    assert_match "vitte #{version}", shell_output("#{bin}/vittec --version")
-    system bin/"vitte-installer-doctor"
-    assert_path_exists bash_completion/"vitte"
-    assert_path_exists zsh_completion/"_vitte"
-    assert_path_exists fish_completion/"vitte.fish"
-    assert_path_exists share/"vim/vimfiles/syntax/vitte.vim"
-    assert_path_exists share/"emacs/site-lisp/vitte/vitte-indent.el"
-    assert_path_exists share/"nano/vitte.nanorc"
-    assert_path_exists share/"geany/filedefs/filetypes.Vitte.conf"
+    assert_equal "vittec #{version}", shell_output("#{bin}/vitte --version").strip
+    assert_equal "vittec #{version}", shell_output("#{bin}/vittec -v").strip
+    assert_path_exists lib/"vitte/vitte.c"
+    assert_path_exists lib/"vitte/cli/vitte_packages.py"
+    assert_path_exists formula_opt_bin("openssl@4")/"openssl"
+    assert_path_exists bin/"vitte-real"
+    assert_path_exists man1/"vitte.1"
+    assert_path_exists pkgshare/"completions/bash/vitte"
+    assert_path_exists pkgshare/"completions/zsh/_vitte"
+    assert_path_exists pkgshare/"completions/fish/vitte.fish"
+
+    source = testpath/"hello.vit"
+    source.write <<~VITTE
+      proc main()
+          println("Homebrew Vitte smoke test")
+    VITTE
+    assert_equal "Homebrew Vitte smoke test\n", shell_output("#{bin}/vitte run #{source}")
   end
 end

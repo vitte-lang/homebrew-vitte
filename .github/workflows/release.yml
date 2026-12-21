@@ -1,0 +1,194 @@
+name: Homebrew bottle release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homebrew-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Bottle ${{ matrix.target_os }} / ${{ matrix.arch }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target_os: macos
+            arch: arm64
+          - os: macos-15-intel
+            target_os: macos
+            arch: x86_64
+          - os: ubuntu-22.04
+            target_os: linux
+            arch: x86_64
+          - os: ubuntu-22.04-arm
+            target_os: linux
+            arch: aarch64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      TARGET_OS: ${{ matrix.target_os }}
+      TARGET_ARCH: ${{ matrix.arch }}
+      CREATE_BOTTLE: "1"
+      RELEASE_ASSET_ROOT: https://github.com/vitte-lang/homebrew-vitte/releases/download/${{ github.ref_name }}
+    steps:
+      - name: Check out tap
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Homebrew on Linux
+        if: runner.os == 'Linux'
+        run: ./scripts/install-homebrew-linux.sh
+
+      - name: Add Linux Homebrew to PATH
+        if: runner.os == 'Linux'
+        run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+
+      - name: Verify the tag is reviewed on current main
+        run: |
+          git fetch --no-tags origin main
+          python3 scripts/check-release-ref.py --tag-sha "$GITHUB_SHA" --tag-name "$GITHUB_REF_NAME"
+
+      - name: Build, test, and bottle
+        run: ./scripts/ci-test.sh
+
+      - name: Upload native bottle artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bottle-${{ matrix.target_os }}-${{ matrix.arch }}
+          path: |
+            vitte-*.bottle.tar.gz
+            vitte--*.bottle.json
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Validate and publish all bottles
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out tagged formula
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download all target artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bottle-*
+          merge-multiple: true
+
+      - name: Install Homebrew on Linux
+        run: ./scripts/install-homebrew-linux.sh
+
+      - name: Add Linux Homebrew to PATH
+        run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+
+      - name: Check current main and release retry state
+        id: preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --no-tags origin main
+          python3 scripts/check-release-ref.py --tag-sha "$GITHUB_SHA" --tag-name "$GITHUB_REF_NAME"
+          release_root="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          main_formula=$(git show origin/main:Formula/vitte.rb)
+          release_id=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${GITHUB_REF_NAME}" --jq '.id' 2>/dev/null || true)
+          if grep -Fq "$release_root" <<<"$main_formula"; then
+            if [ -z "$release_id" ]; then
+              echo "main references the release assets, but the GitHub Release is missing" >&2
+              exit 1
+            fi
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+            echo "This release is already referenced by main; treating the retry as complete."
+          else
+            if [ -n "$release_id" ]; then
+              echo "Removing an incomplete release that is not referenced by main."
+              gh release delete "$GITHUB_REF_NAME" --yes --repo "$GITHUB_REPOSITORY"
+            fi
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate all bottle tags and hashes
+        if: steps.preflight.outputs.already_published != 'true'
+        run: python3 scripts/verify-bottles.py --all --output release-manifest.txt
+
+      - name: Create release and upload assets
+        id: publish_assets
+        if: steps.preflight.outputs.already_published != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --title "Vitte Homebrew ${GITHUB_REF_NAME#v}" \
+            --notes "Native Homebrew bottles built and tested on macOS arm64, macOS x86_64, Linux aarch64, and Linux x86_64. See the attached manifest for Homebrew tags and SHA-256 values."
+          echo "release_created=true" >> "$GITHUB_OUTPUT"
+          gh release upload "$GITHUB_REF_NAME" vitte-*.bottle.tar.gz vitte--*.bottle.json release-manifest.txt \
+            --repo "$GITHUB_REPOSITORY"
+
+      - name: Generate the bottle block from current main
+        if: steps.preflight.outputs.already_published != 'true'
+        run: |
+          git fetch --no-tags origin main
+          python3 scripts/check-release-ref.py --tag-sha "$GITHUB_SHA" --tag-name "$GITHUB_REF_NAME"
+          git switch -C bottle-update origin/main
+          brew tap vitte-lang/vitte
+          tap_formula="$(brew --repository vitte-lang/vitte)/Formula/vitte.rb"
+          cp Formula/vitte.rb "$tap_formula"
+          brew trust --formula vitte-lang/vitte/vitte
+          brew bottle --merge --write --no-commit vitte--*.bottle.json
+          brew style "$tap_formula"
+          brew audit --strict vitte-lang/vitte/vitte
+          cp "$tap_formula" Formula/vitte.rb
+          python3 scripts/verify-bottles.py --all
+          git diff --check
+          git diff -- Formula/vitte.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/vitte.rb
+          git commit -m "Add Homebrew bottles for ${GITHUB_REF_NAME#v}"
+
+      - name: Push generated formula update to main
+        if: steps.preflight.outputs.already_published != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          auth_header=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth_header}" \
+            push origin HEAD:main
+
+      - name: Remove an unpublished release after a failure
+        if: failure() && steps.preflight.outputs.already_published != 'true' && steps.publish_assets.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! git fetch --no-tags origin main; then
+            echo "Could not inspect main safely; preserving the release for manual recovery."
+            exit 0
+          fi
+          if ! main_formula=$(git show origin/main:Formula/vitte.rb); then
+            echo "Could not read the remote formula safely; preserving the release for manual recovery."
+            exit 0
+          fi
+          release_root="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          if grep -Fq "$release_root" <<<"$main_formula"; then
+            echo "main references this release; keeping its assets."
+          else
+            gh release delete "$GITHUB_REF_NAME" --yes --repo "$GITHUB_REPOSITORY"
+          fi
