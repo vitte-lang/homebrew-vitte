@@ -1,0 +1,137 @@
+name: Homebrew bottle release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: homebrew-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Bottle ${{ matrix.target_os }} / ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target_os: macos
+            arch: arm64
+          - os: macos-15-intel
+            target_os: macos
+            arch: x86_64
+          - os: ubuntu-22.04
+            target_os: linux
+            arch: x86_64
+          - os: ubuntu-22.04-arm
+            target_os: linux
+            arch: aarch64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      TARGET_OS: ${{ matrix.target_os }}
+      TARGET_ARCH: ${{ matrix.arch }}
+      CREATE_BOTTLE: "1"
+      RELEASE_ASSET_ROOT: https://github.com/vitte-lang/homebrew-vitte/releases/download/${{ github.ref_name }}
+    steps:
+      - name: Check out tap
+        uses: actions/checkout@v7
+
+      - name: Install Homebrew on Linux
+        if: runner.os == 'Linux'
+        env:
+          NONINTERACTIVE: "1"
+        run: /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+      - name: Add Linux Homebrew to PATH
+        if: runner.os == 'Linux'
+        run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+
+      - name: Verify the tag matches the formula version
+        run: |
+          version=$(sed -nE 's/^[[:space:]]*version "([^"]+)"$/\1/p' Formula/vitte.rb)
+          test "${GITHUB_REF_NAME}" = "v${version}"
+
+      - name: Build, test, and bottle
+        run: ./scripts/ci-test.sh
+
+      - name: Upload native bottle artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: bottle-${{ matrix.target_os }}-${{ matrix.arch }}
+          path: |
+            vitte-*.bottle.tar.gz
+            vitte--*.bottle.json
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Validate and publish all bottles
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out tagged formula
+        uses: actions/checkout@v7
+
+      - name: Download all target artifacts
+        uses: actions/download-artifact@v7
+        with:
+          pattern: bottle-*
+          merge-multiple: true
+
+      - name: Install Homebrew on Linux
+        env:
+          NONINTERACTIVE: "1"
+        run: /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+      - name: Add Linux Homebrew to PATH
+        run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+
+      - name: Validate all bottle tags and hashes
+        run: python3 scripts/verify-bottles.py --all --output release-manifest.txt
+
+      - name: Create GitHub Release
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --title "Vitte Homebrew ${GITHUB_REF_NAME#v}" \
+            --notes "Native Homebrew bottles built and tested on macOS arm64, macOS x86_64, Linux aarch64, and Linux x86_64. See the attached manifest for Homebrew tags and SHA-256 values."
+          echo "created=true" >> "$GITHUB_OUTPUT"
+          gh release upload "${GITHUB_REF_NAME}" vitte-*.bottle.tar.gz vitte--*.bottle.json release-manifest.txt \
+            --repo "$GITHUB_REPOSITORY"
+
+      - name: Merge generated bottle metadata into main formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch origin main
+          git switch -C bottle-update origin/main
+          brew tap vitte-lang/vitte
+          tap_formula="$(brew --repository vitte-lang/vitte)/Formula/vitte.rb"
+          cp Formula/vitte.rb "$tap_formula"
+          brew bottle --merge --write --no-commit vitte--*.bottle.json
+          brew style "$tap_formula"
+          brew audit --strict vitte-lang/vitte/vitte
+          cp "$tap_formula" Formula/vitte.rb
+          git diff --check
+          git diff -- Formula/vitte.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/vitte.rb
+          git commit -m "Add Homebrew bottles for ${GITHUB_REF_NAME#v}"
+          git push origin HEAD:main
+
+      - name: Remove release if formula publication failed
+        if: failure() && steps.publish.outputs.created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete "${GITHUB_REF_NAME}" --yes --repo "$GITHUB_REPOSITORY" || true

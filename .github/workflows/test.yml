@@ -1,0 +1,68 @@
+name: Homebrew source and formula tests
+
+on:
+  pull_request:
+    paths:
+      - "Formula/**"
+      - "scripts/**"
+      - "docs/**"
+      - "README.md"
+      - ".github/workflows/**"
+  push:
+    branches: [main]
+    paths:
+      - "Formula/**"
+      - "scripts/**"
+      - "docs/**"
+      - "README.md"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homebrew-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target_os: macos
+            arch: arm64
+          - os: macos-15-intel
+            target_os: macos
+            arch: x86_64
+          - os: ubuntu-22.04
+            target_os: linux
+            arch: x86_64
+          - os: ubuntu-22.04-arm
+            target_os: linux
+            arch: aarch64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      TARGET_OS: ${{ matrix.target_os }}
+      TARGET_ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Check out tap
+        uses: actions/checkout@v7
+
+      - name: Install Homebrew on Linux
+        if: runner.os == 'Linux'
+        env:
+          NONINTERACTIVE: "1"
+        run: /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+      - name: Add Linux Homebrew to PATH
+        if: runner.os == 'Linux'
+        run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+
+      - name: Build and validate
+        run: ./scripts/ci-test.sh
