@@ -1,11 +1,11 @@
 class Vitte < Formula
   desc "Native compiler and package manager for the Vitte programming language"
   homepage "https://vitte-lang.org/"
-  url "https://github.com/vitte-lang/vitte/archive/4edc65f3d5c9ae1da9b2416e013c7f2e3b96166c.tar.gz"
+  url "https://github.com/vitte-lang/vitte/archive/2eb98cf11d597627bdeeedc31371b60fc600ea9b.tar.gz"
   version "1.0_12.2026"
-  sha256 "aed88994940538d175ebfa5ba1400851ae383485b9969fa13a3f60aa176fb3a2"
+  sha256 "3dd61d5d202670a5043b1c906790b60d129e18cc2e439c24b4ba81b3ffd012a6"
   license :cannot_represent # VitteFoundation Public License 1.0
-  revision 2
+  revision 3
 
   depends_on "openssl@4"
   depends_on "python@3.14"
@@ -36,7 +36,7 @@ class Vitte < Formula
 
     bin.install ".bin/vittec"
     bin.install ".bin/vitte" => "vitte-real"
-    python_shim_bin = bin/"vitte-private"
+    python_shim_bin = libexec/"vitte-private"
     python_shim_bin.mkpath
     python_opt_bin = formula_opt_bin("python@3.14")
     python_executable = python_opt_bin/"python3.14"
@@ -46,7 +46,7 @@ class Vitte < Formula
       set -eu
 
       script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-      PATH="$script_dir/vitte-private:#{python_opt_bin}:$PATH"
+      PATH="#{opt_prefix}/libexec/vitte-private:#{python_opt_bin}:$PATH"
       brew_command=$(command -v brew || true)
       if [ -n "$brew_command" ]; then
         openssl_prefix=$("$brew_command" --prefix openssl@4 2>/dev/null || true)
@@ -161,7 +161,13 @@ class Vitte < Formula
       Emit QBE intermediate representation.
       .TP
       .B --editor-json
-      Check all input sources and write the versioned semantic snapshot as JSON to standard output, including bounded nested alias, pointer, array, and slice element shapes. This is a batch whole-input interface; it does not provide cursor queries or incremental updates.
+      Check all input sources and write the versioned semantic snapshot as JSON to standard output, including bounded nested type shapes and root import-use and name-collision facts. This is a batch whole-input interface; it does not preserve compiler state across requests.
+      .TP
+      .B --editor-query LINE CHARACTER
+      Check one source file and return the compiler-resolved symbol or field at the zero-based source position, checked postfix-expression result types, and known references in loaded module units. Each uncached query performs a full semantic pass; references are not a workspace-wide importer graph.
+      .TP
+      .B --source-map-output PATH
+      Write Vitte source locations for generated procedures to a version 1 sidecar file for the output program.
       .SH SEE ALSO
       vitte(1)
     EOS
@@ -186,7 +192,7 @@ class Vitte < Formula
     assert_path_exists lib/"vitte/cli/vitte_packages.py"
     assert_path_exists formula_opt_bin("openssl@4")/"openssl"
     assert_path_exists bin/"vitte-real"
-    assert_match "Python 3.14", shell_output("#{bin}/vitte-private/python3 --version")
+    assert_match "Python 3.14", shell_output("#{libexec}/vitte-private/python3 --version")
     assert_path_exists man1/"vitte.1"
     assert_path_exists pkgshare/"completions/bash/vitte"
     assert_path_exists pkgshare/"completions/zsh/_vitte"
