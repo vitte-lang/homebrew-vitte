@@ -82,12 +82,17 @@ brew upgrade --build-from-source "$formula_name"
 # The upstream source-tree test suite invokes openssl directly rather than
 # through the installed Homebrew wrapper. Prefer Homebrew's supported Python
 # and OpenSSL before the host's older Python or system LibreSSL.
-vitte_python_bin="$(brew --prefix vitte)/bin/vitte-private"
+vitte_python_bin="$(brew --prefix vitte)/libexec/vitte-private"
 brew_python_bin="$(brew --prefix python@3.14)/bin"
 brew_openssl_bin="$(brew --prefix openssl@4)/bin"
 PATH="$vitte_python_bin:$brew_python_bin:$brew_openssl_bin:$PATH"
 export PATH
-python3 --version
+python_version=$(python3 --version)
+if [[ "$python_version" != "Python 3.14."* ]]; then
+  echo "Vitte Homebrew tests require Python 3.14; found: $python_version" >&2
+  exit 1
+fi
+echo "$python_version"
 openssl_version=$(openssl version)
 if [[ "$openssl_version" != OpenSSL* ]]; then
   echo "Ed25519 package tests require Homebrew OpenSSL; found: $openssl_version" >&2

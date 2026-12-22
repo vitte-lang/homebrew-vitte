@@ -70,7 +70,7 @@ def verify_payload(archive_path: pathlib.Path) -> None:
         "bin/vitte",
         "bin/vitte-real",
         "bin/vittec",
-        "bin/vitte-private/python3",
+        "libexec/vitte-private/python3",
         "lib/vitte/vitte.c",
         "lib/vitte/vitte_io.c",
         "lib/vitte/vitte.h",
