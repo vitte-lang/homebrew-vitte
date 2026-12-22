@@ -28,7 +28,7 @@ The GitHub Actions workflow is the authoritative per-commit record. Its matrix u
 To inspect an existing release:
 
 ```sh
-gh release view v1.0_12.2026 --repo vitte-lang/homebrew-vitte
+gh release view v1.0_12.2026_3 --repo vitte-lang/homebrew-vitte
 ```
 
 The source build remains available when a compatible bottle is not listed. No architecture-specific SHA or bottle tag is inferred from a different target.

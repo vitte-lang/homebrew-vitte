@@ -21,13 +21,19 @@ vitte doctor
 
 Homebrew chooses the host architecture. The formula explicitly maps Homebrew ARM hosts to Vitte's `aarch64` target and Intel hosts to `x86_64`; it rejects other CPU families instead of silently producing a mismatched compiler.
 
-The installed `vittec` also supports `--editor-json` for a versioned semantic snapshot:
+The installed `vittec` supports `--editor-json` for a versioned whole-input semantic snapshot:
 
 ```sh
 vittec --editor-json src/main.vit > semantic.json
 ```
 
-The command checks the complete input and writes resolved compiler scopes and symbols to standard output. It does not expose cursor queries or incremental editor updates. See the [compiler editor API reference](https://vitte-lang.org/tools/compiler-editor-api/) for the schema.
+The command checks the complete input and writes resolved compiler scopes and symbols to standard output. `--editor-query` resolves a symbol or field at one zero-based source position and returns checked expression types and known references in loaded module units:
+
+```sh
+vittec --editor-query 12 8 src/main.vit
+```
+
+Each query requires one complete source file and performs a full semantic pass. Invalid or incomplete input does not return partial results, and references are not a workspace-wide importer graph. The compiler does not preserve parser or semantic state between queries. See the [compiler editor API reference](https://vitte-lang.org/tools/compiler-editor-api/) for the response schema and limitations.
 
 ## Build and run a program
 
