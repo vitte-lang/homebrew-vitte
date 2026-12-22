@@ -1,9 +1,9 @@
 class Vitte < Formula
   desc "Native compiler and package manager for the Vitte programming language"
   homepage "https://vitte-lang.org/"
-  url "https://github.com/vitte-lang/vitte/archive/22a0f6c31e2f34c4933c6eba00e12c46f68c47d8.tar.gz"
+  url "https://github.com/vitte-lang/vitte/archive/5aef2301e69faefe4c10c630d25e0092db7232e2.tar.gz"
   version "1.0_12.2026"
-  sha256 "52c3dbe90aa44f14489a880b1d698c84dc1cf89ae64d7d5feaae1aa089d19c94"
+  sha256 "56a08c5287b1e5c5d4582e2945150a32ac992bc20330657b3671c21372091544"
   license :cannot_represent # VitteFoundation Public License 1.0
   revision 3
 
